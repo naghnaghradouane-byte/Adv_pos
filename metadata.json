@@ -1,0 +1,12 @@
+{
+  "name": "Advance Sale",
+  "description": "برنامج المبيعات ذكي (Advance Sale) - نظام نقاط بيع متكامل ومتطور لمستحضرات التجميل مع مزامنة سحابية ودعم باركود وتتبع جغرافي وصلاحيات متقدمة.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

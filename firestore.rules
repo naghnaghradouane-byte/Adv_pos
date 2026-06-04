@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Zero-Trust Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true || 
+        request.auth.token.firebase.sign_in_provider == 'google.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // 2. Validation Blueprints for Entities
+
+    function isValidProduct(p) {
+      return p.id is string && p.id.size() <= 128
+        && p.nameAr is string && p.nameAr.size() > 0 && p.nameAr.size() <= 200
+        && p.nameFr is string && p.nameFr.size() > 0 && p.nameFr.size() <= 200
+        && p.pricePieces is number && p.pricePieces >= 0
+        && p.stock is number && p.stock >= 0;
+    }
+
+    function isValidSale(s) {
+      return s.id is string && s.id.size() <= 128
+        && s.finalTotal is number && s.finalTotal >= 0
+        && s.items is list;
+    }
+
+    function isValidOrder(o) {
+      return o.id is string && o.id.size() <= 128
+        && o.customerName is string && o.customerName.size() > 0 && o.customerName.size() <= 100
+        && o.items is list
+        && o.status is string && (o.status == 'pending' || o.status == 'approved' || o.status == 'rejected')
+        && o.total is number && o.total >= 0;
+    }
+
+    function isValidConfig(c) {
+      return c.id is string && c.id.size() <= 128
+        && c.storeName is string && c.storeName.size() > 0 && c.storeName.size() <= 200
+        && c.ownerName is string && c.ownerName.size() > 0 && c.ownerName.size() <= 200;
+    }
+
+    // 3. Collection Rules Matching
+
+    match /products/{productId} {
+      allow get: if true; // Public access for retail orders catalog
+      allow list: if true;
+      allow create, update: if isVerified() && isValidId(productId) && isValidProduct(request.resource.data);
+      allow delete: if isVerified() && isValidId(productId);
+    }
+
+    match /sales/{saleId} {
+      allow get, list: if isVerified(); // Sales isolated from customers
+      allow create: if isVerified() && isValidId(saleId) && isValidSale(request.resource.data);
+      allow update, delete: if false; // Transactions are immutable!
+    }
+
+    match /orders/{orderId} {
+      // Prevent open order scraping
+      allow list: if isVerified();
+      allow get: if true; // Customers can verify their specific order status by direct link
+      
+      // Permit anonymous/authenticated customers to post new pending orders
+      allow create: if isValidId(orderId) && isValidOrder(request.resource.data) && request.resource.data.status == 'pending';
+      
+      // Permit only sellers to approve/reject orders
+      allow update: if isValidId(orderId) && isVerified() && isValidOrder(request.resource.data) && (
+        // Action: Validate & process order state from pending
+        resource.data.status == 'pending' && (request.resource.data.status == 'approved' || request.resource.data.status == 'rejected')
+      );
+      allow delete: if isVerified() && isValidId(orderId);
+    }
+
+    match /config/{configId} {
+      allow read: if true; // Store meta logo & address public
+      allow write: if isVerified() && isValidId(configId) && isValidConfig(request.resource.data);
+    }
+  }
+}
