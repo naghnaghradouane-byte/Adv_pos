@@ -50,7 +50,8 @@ const DEFAULT_PRODUCTS: Product[] = [
     stock: 120, // equivalent pieces
     minStock: 20,
     barcode: "3600523889076",
-    image: "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&q=80&w=200"
+    image: "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&q=80&w=200",
+    costPrice: 1500
   },
   {
     id: 'prod-002',
@@ -65,7 +66,8 @@ const DEFAULT_PRODUCTS: Product[] = [
     stock: 15, // low stock alert trigger!
     minStock: 25,
     barcode: "3600523805625",
-    image: "https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&q=80&w=200"
+    image: "https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&q=80&w=200",
+    costPrice: 900
   },
   {
     id: 'prod-003',
@@ -80,7 +82,8 @@ const DEFAULT_PRODUCTS: Product[] = [
     stock: 45,
     minStock: 8,
     barcode: "3348901368247",
-    image: "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&q=80&w=200"
+    image: "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&q=80&w=200",
+    costPrice: 14000
   },
   {
     id: 'prod-004',
@@ -95,7 +98,8 @@ const DEFAULT_PRODUCTS: Product[] = [
     stock: 75,
     minStock: 15,
     barcode: "3600531149971",
-    image: "https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&q=80&w=200"
+    image: "https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&q=80&w=200",
+    costPrice: 1100
   },
   {
     id: 'prod-005',
@@ -110,7 +114,8 @@ const DEFAULT_PRODUCTS: Product[] = [
     stock: 6, // critical stock!
     minStock: 12,
     barcode: "3600523614456",
-    image: "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&q=80&w=200"
+    image: "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&q=80&w=200",
+    costPrice: 2000
   },
   {
     id: 'prod-006',
@@ -125,7 +130,8 @@ const DEFAULT_PRODUCTS: Product[] = [
     stock: 50,
     minStock: 10,
     barcode: "6111246130023",
-    image: "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&q=80&w=200"
+    image: "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&q=80&w=200",
+    costPrice: 1300
   }
 ];
 

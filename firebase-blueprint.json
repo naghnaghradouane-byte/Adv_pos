@@ -15,7 +15,8 @@
         "stock": { "type": "number" },
         "minStock": { "type": "number" },
         "barcode": { "type": "string" },
-        "image": { "type": "string" }
+        "image": { "type": "string" },
+        "costPrice": { "type": "number" }
       },
       "required": ["id", "nameAr", "nameFr", "pricePieces", "stock"]
     },

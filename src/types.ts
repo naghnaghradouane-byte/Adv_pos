@@ -12,6 +12,7 @@ export interface Product {
   minStock: number; // threshold for alerts
   barcode: string;
   image: string;
+  costPrice?: number; // Cost price of a single piece in native currency DZD/EGP (calculated for package margin)
 }
 
 export interface CartItem {

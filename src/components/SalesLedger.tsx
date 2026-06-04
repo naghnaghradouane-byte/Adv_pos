@@ -1,12 +1,25 @@
 import React, { useState } from 'react';
-import { Search, History, Eye, Tag, AlertCircle, ShieldAlert, Lock, RotateCcw, MapPin, Compass, ExternalLink, Filter, Download, Calendar, User, CreditCard, X } from 'lucide-react';
+import { Search, History, Eye, Tag, AlertCircle, ShieldAlert, Lock, RotateCcw, MapPin, Compass, ExternalLink, Filter, Download, Calendar, User, CreditCard, X, TrendingUp, TrendingDown, DollarSign, Percent, BarChart3, Info, Star } from 'lucide-react';
 import { TranslationKeys } from '../locales';
-import { Sale, StoreSettings } from '../types';
+import { Sale, StoreSettings, Product } from '../types';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  Bar,
+  Line,
+  Area
+} from 'recharts';
 
 interface SalesLedgerProps {
   t: TranslationKeys;
   lang: 'ar' | 'fr';
   sales: Sale[];
+  products: Product[];
   storeName: string;
   logoUrl: string;
   address: string;
@@ -19,6 +32,7 @@ export default function SalesLedger({
   t,
   lang,
   sales,
+  products = [],
   storeName,
   logoUrl,
   address,
@@ -26,6 +40,103 @@ export default function SalesLedger({
   onRefundSale,
   settings
 }: SalesLedgerProps) {
+  const [activeSubTab, setActiveSubTab] = useState<'salesList' | 'monthlyProfits'>('salesList');
+
+  // Helper to format date month appropriately
+  const getMonthLabel = (dateStr: string, langState: 'ar' | 'fr') => {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    if (langState === 'ar') {
+      const monthsAr = [
+        'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+        'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+      ];
+      return `${monthsAr[d.getMonth()]} ${d.getFullYear()}`;
+    } else {
+      const monthsFr = [
+        'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+        'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
+      ];
+      return `${monthsFr[d.getMonth()]} ${d.getFullYear()}`;
+    }
+  };
+
+  // Compile monthly chart statistics
+  const monthlyStatsMap: { [key: string]: { monthKey: string; label: string; profit: number; revenue: number; cost: number; salesCount: number } } = {};
+  let salesWithMissingCostsCount = 0;
+
+  sales.forEach(sale => {
+    if (sale.isRefunded) return;
+    
+    const d = new Date(sale.saleDate);
+    if (isNaN(d.getTime())) return;
+    
+    const yearMonthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    
+    let saleCost = 0;
+    sale.items.forEach(item => {
+      const p = products.find(prod => prod.id === item.productId);
+      const costPerPiece = p?.costPrice || 0;
+      if (!p || p.costPrice === undefined || p.costPrice <= 0) {
+        salesWithMissingCostsCount++;
+      }
+      
+      let pieces = item.qty;
+      if (item.unit === 'pack') {
+        pieces = item.qty * (p?.packSize || 1);
+      } else if (item.unit === 'box') {
+        pieces = item.qty * (p?.boxSize || 1);
+      }
+      
+      saleCost += costPerPiece * pieces;
+    });
+    
+    const saleRevenue = sale.finalTotal;
+    const saleProfit = saleRevenue - saleCost;
+    
+    if (!monthlyStatsMap[yearMonthKey]) {
+      monthlyStatsMap[yearMonthKey] = {
+        monthKey: yearMonthKey,
+        label: getMonthLabel(sale.saleDate, lang),
+        profit: 0,
+        revenue: 0,
+        cost: 0,
+        salesCount: 0
+      };
+    }
+    
+    monthlyStatsMap[yearMonthKey].profit += saleProfit;
+    monthlyStatsMap[yearMonthKey].revenue += saleRevenue;
+    monthlyStatsMap[yearMonthKey].cost += saleCost;
+    monthlyStatsMap[yearMonthKey].salesCount += 1;
+  });
+
+  const chartData = Object.values(monthlyStatsMap).sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+
+  // Life time stats
+  const lifetimeRevenue = chartData.reduce((sum, item) => sum + item.revenue, 0);
+  const lifetimeCost = chartData.reduce((sum, item) => sum + item.cost, 0);
+  const lifetimeProfit = chartData.reduce((sum, item) => sum + item.profit, 0);
+  const averageProfit = chartData.length > 0 ? lifetimeProfit / chartData.length : 0;
+  
+  // Find peak month
+  const peakMonth = chartData.reduce((prev, curr) => (curr.profit > prev.profit ? curr : prev), chartData[0] || { label: '-', profit: 0 });
+  const grossMargin = lifetimeRevenue > 0 ? (lifetimeProfit / lifetimeRevenue) * 100 : 0;
+
+  // Render Theme adapted color palette for charts
+  const themeColor = settings?.themeColor || 'purple';
+  const getThemeHex = (color: string) => {
+    switch (color) {
+      case 'purple': return { primary: '#7e22ce', secondary: '#c084fc', stroke: '#581c87' };
+      case 'blue': return { primary: '#2563eb', secondary: '#60a5fa', stroke: '#1e3a8a' };
+      case 'green': return { primary: '#059669', secondary: '#34d399', stroke: '#064e3b' };
+      case 'amber': return { primary: '#d97706', secondary: '#fbbf24', stroke: '#78350f' };
+      case 'rose': return { primary: '#e11d48', secondary: '#fb7185', stroke: '#881337' };
+      default: return { primary: '#7e22ce', secondary: '#c084fc', stroke: '#581c87' };
+    }
+  };
+  const themeHex = getThemeHex(themeColor);
+
   const [search, setSearch] = useState('');
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
   
@@ -186,8 +297,43 @@ export default function SalesLedger({
         )}
       </div>
 
-      {/* Grid ledger */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* TABS SWITCHER FOR LEDGER CONTENT */}
+      <div className="flex border-b border-slate-200">
+        <button
+          onClick={() => setActiveSubTab('salesList')}
+          className={`px-5 py-3 text-xs font-black transition-all relative flex items-center gap-2 cursor-pointer ${
+            activeSubTab === 'salesList'
+              ? 'text-purple-705 border-b-2 border-purple-700 font-extrabold'
+              : 'text-slate-500 hover:text-slate-750'
+          }`}
+          id="sales_list_tab_btn"
+        >
+          <History className="w-4 h-4" />
+          <span>{lang === 'ar' ? 'سجل العمليات والفواتير' : 'Savoir & Transactions'}</span>
+        </button>
+        <button
+          onClick={() => setActiveSubTab('monthlyProfits')}
+          className={`px-5 py-3 text-xs font-black transition-all relative flex items-center gap-2 cursor-pointer ${
+            activeSubTab === 'monthlyProfits'
+              ? 'text-purple-705 border-b-2 border-purple-700 font-extrabold'
+              : 'text-slate-500 hover:text-slate-755'
+          }`}
+          id="monthly_profits_tab_btn"
+        >
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <span className="flex items-center gap-1">
+            <BarChart3 className="w-4 h-4 text-emerald-600" />
+            {lang === 'ar' ? 'تقرير الأرباح الشهري البياني 📊' : 'Rapport de profit mensuels'}
+          </span>
+        </button>
+      </div>
+
+      {activeSubTab === 'salesList' ? (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Sales ledger list */}
         <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
           {/* Main search and action hub */}
@@ -695,6 +841,281 @@ export default function SalesLedger({
           </div>
         )}
       </div>
+        </>
+      ) : (
+        /* Monthly Profits Analytics View */
+        <div className="space-y-6 animate-in fade-in duration-300">
+          {/* Lock verification for subordinates if set */}
+          {role === 'subordinate' && settings?.salespersonSeeRevenue === false ? (
+            <div className="bg-white rounded-2xl border border-rose-100 p-12 text-center max-w-lg mx-auto space-y-4 shadow-sm" id="locked_analytics_card">
+              <div className="w-16 h-16 bg-rose-50 rounded-full flex items-center justify-center mx-auto">
+                <Lock className="w-8 h-8 text-rose-600 animate-pulse" />
+              </div>
+              <h3 className="text-base font-black text-slate-800">
+                {lang === 'ar' ? 'لوحة التحليلات المالية مشفرة' : 'Analyses restrictives'}
+              </h3>
+              <p className="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
+                {lang === 'ar' 
+                  ? 'عذراً، هذا القسم يحتوي على الحسابات وأرباح المحل وهو مغلق ومحمي بموجب صلاحيات المدير العام للمتجر لحفظ سرية الأرباح التنافسية.'
+                  : 'L\'accès aux rapports financiers et aux marges est restreint uniquement au profil Directeur.'}
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Stats bento layout */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="monthly_profits_bento">
+                {/* Bento Box 1: Total Profit */}
+                <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-150 p-5 rounded-2xl shadow-xs space-y-1">
+                  <span className="text-[10px] text-emerald-800 font-extrabold uppercase tracking-wider block">
+                    {lang === 'ar' ? 'صافي الأرباح المتراكمة (Net Profit)' : 'Bénéfices Nets Totaux'}
+                  </span>
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-2xl font-mono font-black text-emerald-950">
+                      {Math.round(lifetimeProfit)} ج.م
+                    </span>
+                    <span className="text-emerald-700 bg-emerald-100/80 p-1 rounded-lg">
+                      <TrendingUp className="w-5 h-5" />
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-emerald-800 font-sans">
+                    {lang === 'ar'
+                      ? `أرباح حقيقية مخصوم منها تكلفة الشراء والخصومات`
+                      : `Bénéfices réels après prix de revient et remises`}
+                  </p>
+                </div>
+
+                {/* Bento Box 2: Gross Profit Margin */}
+                <div className="bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-150 p-5 rounded-2xl shadow-xs space-y-1">
+                  <span className="text-[10px] text-indigo-800 font-extrabold uppercase tracking-wider block">
+                    {lang === 'ar' ? 'معدل هامش الربح الإجمالي' : 'Taux de Marge'}
+                  </span>
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-2xl font-mono font-black text-indigo-950">
+                      {Math.round(grossMargin)}%
+                    </span>
+                    <span className="text-indigo-700 bg-indigo-100/80 p-1 rounded-lg">
+                      <Percent className="w-5 h-5" />
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-indigo-800 font-sans">
+                    {lang === 'ar'
+                      ? `بمتوسط ${Math.round(averageProfit)} ج.م شهرياً`
+                      : `Avec une moyenne de ${Math.round(averageProfit)} EGP / mois`}
+                  </p>
+                </div>
+
+                {/* Bento Box 3: Total Cost VS Revenue */}
+                <div className="bg-gradient-to-br from-slate-50 to-slate-100 border border-slate-200 p-5 rounded-2xl shadow-xs space-y-1">
+                  <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider block">
+                    {lang === 'ar' ? 'إجمالي التكلفة / المبيعات' : 'Dépenses / Recettes'}
+                  </span>
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-lg font-mono font-black text-slate-800 font-sans">
+                      {Math.round(lifetimeCost)} / {Math.round(lifetimeRevenue)}
+                    </span>
+                    <span className="text-slate-600 bg-slate-200/80 p-1.5 rounded-lg text-sm font-mono font-bold">
+                      EGP
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-400 font-sans">
+                    {lang === 'ar'
+                      ? `نسبة التكلفة الإجمالية: ${lifetimeRevenue > 0 ? Math.round((lifetimeCost / lifetimeRevenue) * 100) : 0}%`
+                      : `Ratio des dépenses directes : ${lifetimeRevenue > 0 ? Math.round((lifetimeCost / lifetimeRevenue) * 100) : 0}%`}
+                  </p>
+                </div>
+
+                {/* Bento Box 4: Golden Month Peak */}
+                <div className="bg-gradient-to-br from-amber-50 to-yellow-50 border border-amber-150 p-5 rounded-2xl shadow-xs space-y-1">
+                  <span className="text-[10px] text-amber-800 font-extrabold uppercase tracking-wider block">
+                    {lang === 'ar' ? 'الشهر الاستثماري الذهبي' : 'Mois d\'or'}
+                  </span>
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-lg font-black text-amber-955 truncate max-w-[150px]">
+                      {peakMonth.label}
+                    </span>
+                    <span className="text-amber-700 bg-amber-100/80 p-1 rounded-lg">
+                      <Star className="w-5 h-5 fill-amber-350 text-amber-500" />
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-amber-800 font-sans">
+                    {lang === 'ar'
+                      ? `أرباح قياسية: ${Math.round(peakMonth.profit)} ج.م`
+                      : `Bénéfice record : ${Math.round(peakMonth.profit)} EGP`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Warnings and Guidelines Section if missing raw costs */}
+              {salesWithMissingCostsCount > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex gap-3 text-xs text-amber-900 animate-in fade-in" id="ledger_cost_warnings">
+                  <Info className="w-5 h-5 text-amber-600 shrink-0" />
+                  <div className="space-y-1">
+                    <p className="font-extrabold font-sans">
+                      {lang === 'ar'
+                        ? 'تنبيه جرد التكلفة للمنتجات المبيعة'
+                        : 'Alerte prix de revient manquant'}
+                    </p>
+                    <p className="text-[11px] leading-relaxed text-slate-600 font-sans">
+                      {lang === 'ar'
+                        ? `تم رصد عدد ${salesWithMissingCostsCount} مبيعات لمنتجات ليس لها "سعر تكلفة" مسجل في كتالوج المنتجات. يتم افتراض هامش ربح 100% لهذه المعاملات حالياً. يرجى ملء حقول أسعار التكلفة في الكتالوج لضمان حساب أرباح حقيقية خالية من التشوهات.`
+                        : `Nous avons détecté ${salesWithMissingCostsCount} ventes d'articles pour lesquels le coût n'était pas précisé. Ces articles profitent d'une marge estimative de 100%. Renseignez-les dans le catalogue pour un bilan précis.`}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Main Visual graphical Chart Section */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+                <div className="flex justify-between items-center border-b pb-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-850 flex items-center gap-1.5">
+                      <BarChart3 className="w-4.5 h-4.5" style={{ color: themeHex.primary }} />
+                      <span>{lang === 'ar' ? 'منحنى الأداء المالي والربحي التراكمي للشهور' : 'Courbe d\'Évolution de Profitabilité Mensuelle'}</span>
+                    </h3>
+                    <p className="text-[10.5px] text-slate-400 mt-1">
+                      {lang === 'ar'
+                        ? 'مخطط متناسق للمقارنة بين إجمالي العوائد وتكلفة المواد وصافي الأرباح المقدرة بالعملة المحلية'
+                        : 'Visualisation combinée des revenus, des charges et des bénéfices nets.'}
+                    </p>
+                  </div>
+
+                  <span className="text-[9.5px] font-black uppercase text-white px-2.5 py-1 rounded-lg font-mono shadow-xs" style={{ backgroundColor: themeHex.primary }}>
+                    {themeColor} palette
+                  </span>
+                </div>
+
+                {chartData.length === 0 ? (
+                  <div className="py-24 text-center text-slate-400 space-y-2">
+                    <BarChart3 className="w-12 h-12 mx-auto text-slate-300 opacity-30 animate-pulse" />
+                    <p className="text-xs font-bold">{lang === 'ar' ? 'لا يوجد مبيعات كافية في السجل حتى الآن لإنشاء المنحنى والتحليل المالي.' : 'Données de ventes insuffisantes pour générer l\'analyse financière.'}</p>
+                  </div>
+                ) : (
+                  <div className="pt-2 h-[340px]" id="monthly_sales_com_chart">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ComposedChart
+                        data={chartData}
+                        margin={{ top: 10, right: 10, bottom: 5, left: -10 }}
+                      >
+                        <defs>
+                          <linearGradient id="profitGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.25}/>
+                            <stop offset="95%" stopColor="#10b981" stopOpacity={0.01}/>
+                          </linearGradient>
+                          <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor={themeHex.primary} stopOpacity={0.8}/>
+                            <stop offset="95%" stopColor={themeHex.primary} stopOpacity={0.4}/>
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                        <XAxis 
+                          dataKey="label" 
+                          stroke="#94a3b8" 
+                          fontSize={10} 
+                          tickLine={false} 
+                          axisLine={false}
+                          dy={8}
+                        />
+                        <YAxis 
+                          stroke="#94a3b8" 
+                          fontSize={9} 
+                          tickLine={false} 
+                          axisLine={false}
+                          tickFormatter={(v) => `${v}`}
+                        />
+                        <Tooltip content={<CustomTooltip />} />
+                        <Legend 
+                          verticalAlign="top" 
+                          height={36} 
+                          iconSize={8}
+                          fontSize={10}
+                          iconType="circle"
+                        />
+                        <Area 
+                          type="monotone" 
+                          dataKey="profit" 
+                          fill="url(#profitGrad)" 
+                          stroke="none" 
+                        />
+                        <Bar 
+                          dataKey="revenue" 
+                          name="revenue"
+                          fill="url(#revenueGrad)" 
+                          radius={[6, 6, 0, 0]} 
+                          barSize={20}
+                        />
+                        <Bar 
+                          dataKey="cost" 
+                          name="cost"
+                          fill="#94a3b8" 
+                          opacity={0.65}
+                          radius={[4, 4, 0, 0]} 
+                          barSize={12}
+                        />
+                        <Line 
+                          type="monotone" 
+                          dataKey="profit" 
+                          name="profit"
+                          stroke="#10b981" 
+                          strokeWidth={3}
+                          dot={{ r: 4, strokeWidth: 1, fill: '#ffffff' }}
+                          activeDot={{ r: 6 }}
+                        />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </div>
+
+              {/* Row-by-row comprehensive table report code */}
+              {chartData.length > 0 && (
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4 animate-in fade-in" id="monthly_profits_detailed_table">
+                  <div className="border-b pb-2 flex justify-between items-center">
+                    <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                      <BarChart3 className="w-4 h-4 text-purple-700" />
+                      <span>{lang === 'ar' ? 'جدول توزيع الأرباح الشهرية بالتفصيل' : 'Tableau analytique des bénéfices mensuels'}</span>
+                    </span>
+                    <span className="text-[9.5px] bg-purple-50 text-purple-755 font-black px-2.5 py-0.5 rounded-full font-sans">
+                      {chartData.length} {lang === 'ar' ? 'أشهر مسجلة' : 'mois enregistrés'}
+                    </span>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-right text-xs">
+                      <thead>
+                        <tr className="border-b bg-slate-50 text-slate-500 font-bold">
+                          <th className="py-2.5 px-3">{lang === 'ar' ? 'الشهر' : 'Mois'}</th>
+                          <th className="py-2.5 px-3 text-center">{lang === 'ar' ? 'عدد المبيعات' : 'Nombre de ventes'}</th>
+                          <th className="py-2.5 px-3 text-center">{lang === 'ar' ? 'الإيرادات' : 'Chiffre d\'affaires'}</th>
+                          <th className="py-2.5 px-3 text-center">{lang === 'ar' ? 'التكلفة الإجمالية' : 'Coût global'}</th>
+                          <th className="py-2.5 px-3 text-center bg-emerald-50 text-emerald-800 font-black">{lang === 'ar' ? 'صافي الأرباح كاش' : 'Bénéfice net'}</th>
+                          <th className="py-2.5 px-3 text-center">{lang === 'ar' ? 'نسبة الهامش' : 'Marge'}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-mono">
+                        {chartData.map((row) => {
+                          const rowMargin = row.revenue > 0 ? (row.profit / row.revenue) * 100 : 0;
+                          return (
+                            <tr key={row.monthKey} className="hover:bg-slate-50/50 transition">
+                              <td className="py-2.5 px-3 font-sans font-extrabold text-slate-700">{row.label}</td>
+                              <td className="py-2.5 px-3 text-center font-bold text-slate-850">{row.salesCount}</td>
+                              <td className="py-2.5 px-3 text-center text-slate-600">{Math.round(row.revenue)} ج.م</td>
+                              <td className="py-2.5 px-3 text-center text-slate-450">{Math.round(row.cost)} ج.م</td>
+                              <td className="py-2.5 px-3 text-center font-extrabold text-emerald-700 bg-emerald-50/40">{Math.round(row.profit)} ج.م</td>
+                              <td className="py-2.5 px-3 text-center font-sans font-bold text-indigo-700">
+                                {Math.round(rowMargin)}%
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

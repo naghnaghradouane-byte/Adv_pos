@@ -542,6 +542,7 @@ export default function App() {
                   t={t}
                   lang={lang}
                   sales={sales}
+                  products={products}
                   storeName={settings.storeName}
                   logoUrl={settings.logoUrl}
                   address={settings.address}

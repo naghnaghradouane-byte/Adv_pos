@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Plus, Edit2, Trash2, ShieldAlert, BadgeInfo, CheckCircle, Smartphone, AlertTriangle, Sparkles, Filter, BellRing, ArrowDownRight, Lock } from 'lucide-react';
+import { Plus, Edit2, Trash2, ShieldAlert, BadgeInfo, CheckCircle, Smartphone, AlertTriangle, Sparkles, Filter, BellRing, ArrowDownRight, Lock, Printer } from 'lucide-react';
 import { TranslationKeys } from '../locales';
 import { Product, StoreSettings } from '../types';
+import BarcodeLabelStudio from './BarcodeLabelStudio';
 
 interface ProductCatalogProps {
   t: TranslationKeys;
@@ -26,6 +27,8 @@ export default function ProductCatalog({
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [filterLowStock, setFilterLowStock] = useState(false);
   const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
+  const [showBarcodeStudio, setShowBarcodeStudio] = useState(false);
+  const [barcodePresetProducts, setBarcodePresetProducts] = useState<Product[]>([]);
 
   // Form Fields
   const [nameAr, setNameAr] = useState('');
@@ -40,6 +43,7 @@ export default function ProductCatalog({
   const [minStock, setMinStock] = useState(10);
   const [barcode, setBarcode] = useState('');
   const [image, setImage] = useState('');
+  const [costPrice, setCostPrice] = useState(0);
 
   const openAddForm = () => {
     setEditingProduct(null);
@@ -55,6 +59,7 @@ export default function ProductCatalog({
     setMinStock(15);
     setBarcode(Math.floor(1000000000000 + Math.random() * 9000000000000).toString());
     setImage('https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&q=80&w=200');
+    setCostPrice(1200);
     setShowForm(true);
   };
 
@@ -72,6 +77,7 @@ export default function ProductCatalog({
     setMinStock(p.minStock);
     setBarcode(p.barcode);
     setImage(p.image);
+    setCostPrice(p.costPrice || 0);
     setShowForm(true);
   };
 
@@ -92,7 +98,8 @@ export default function ProductCatalog({
       stock: Number(stock),
       minStock: Number(minStock),
       barcode,
-      image: image || 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&q=80&w=200'
+      image: image || 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&q=80&w=200',
+      costPrice: Number(costPrice)
     };
 
     onSaveProduct(saved);
@@ -137,19 +144,45 @@ export default function ProductCatalog({
           </p>
         </div>
         {role === 'director' ? (
-          <button
-            onClick={openAddForm}
-            className="bg-amber-400 hover:bg-amber-300 text-purple-950 font-bold text-xs px-4 py-2.5 rounded-xl transition-all duration-300 flex items-center gap-1.5 shadow cursor-pointer active:scale-95"
-            id="add_new_product_trigger"
-          >
-            <Plus className="w-4 h-4" />
-            {t.addProduct}
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                setBarcodePresetProducts(products);
+                setShowBarcodeStudio(true);
+              }}
+              className="bg-purple-950 hover:bg-purple-900 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all duration-300 flex items-center gap-1.5 shadow cursor-pointer active:scale-95"
+              id="barcode_generator_studio_trigger"
+            >
+              <Printer className="w-4.5 h-4.5 text-amber-300" />
+              <span>{lang === 'ar' ? 'طباعة ملصقات الباركود (Studio)' : 'Créer & Imprimer Codes-barres'}</span>
+            </button>
+            <button
+              onClick={openAddForm}
+              className="bg-amber-400 hover:bg-amber-300 text-purple-950 font-bold text-xs px-4 py-2.5 rounded-xl transition-all duration-300 flex items-center gap-1.5 shadow cursor-pointer active:scale-95"
+              id="add_new_product_trigger"
+            >
+              <Plus className="w-4 h-4" />
+              {t.addProduct}
+            </button>
+          </div>
         ) : (
-          <span className="bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5">
-            <Lock className="w-3.5 h-3.5" />
-            {lang === 'ar' ? 'المخزن مقفل للمدير' : 'Stock Verrouillé'}
-          </span>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                setBarcodePresetProducts(products);
+                setShowBarcodeStudio(true);
+              }}
+              className="bg-purple-950 hover:bg-purple-900 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all duration-300 flex items-center gap-1.5 shadow cursor-pointer active:scale-95"
+              id="barcode_generator_studio_trigger_sub"
+            >
+              <Printer className="w-4.5 h-4.5 text-amber-300" />
+              <span>{lang === 'ar' ? 'طباعة ملصقات الباركود' : 'Imprimer étiquettes'}</span>
+            </button>
+            <span className="bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5" />
+              {lang === 'ar' ? 'المخزن مقفل للمدير' : 'Stock Verrouillé'}
+            </span>
+          </div>
         )}
       </div>
 
@@ -264,7 +297,7 @@ export default function ProductCatalog({
                 </div>
 
                 {/* Units Matrix displaying Piece / Pack / Box rates */}
-                <div className="mt-4 p-3 bg-slate-50 border rounded-xl space-y-2 text-xs">
+                <div className="mt-4 p-3 bg-slate-50 border rounded-xl space-y-2 text-xs animate-in">
                   <p className="text-[10px] text-slate-400 font-bold border-b border-slate-200/60 pb-1">أسعار البيع للوحدات:</p>
                   <div className="flex justify-between items-center font-mono">
                     <span className="text-slate-500 text-[10px]">{t.pieces}:</span>
@@ -274,11 +307,72 @@ export default function ProductCatalog({
                     <span className="text-amber-600 text-[10px]">{t.pack} (x{p.packSize}):</span>
                     <span className="font-bold text-amber-700">{p.pricePack} ج.م</span>
                   </div>
-                  <div className="flex justify-between items-center font-mono animate-in">
+                  <div className="flex justify-between items-center font-mono">
                     <span className="text-purple-600 text-[10px]">{t.box} (x{p.boxSize}):</span>
-                    <span className="font-bold text-purple-700">{p.priceBox} ج.م</span>
+                    <span className="font-bold text-purple-700">{p.priceBox} ج.m</span>
                   </div>
                 </div>
+
+                {/* Cost Price & Expected Profit Margins */}
+                {p.costPrice !== undefined && p.costPrice > 0 ? (
+                  <div className="mt-3 p-3 bg-emerald-50/70 border border-emerald-150/70 rounded-xl space-y-1 text-xs">
+                    <div className="flex justify-between items-center border-b border-emerald-200/50 pb-1 mb-1">
+                      <span className="font-bold text-emerald-800 text-[10px]">
+                        {lang === 'ar' ? 'سعر التكلفة (للواحدة):' : 'Prix de revient (unitaire) :'}
+                      </span>
+                      <span className="font-mono font-bold text-emerald-950">{p.costPrice} ج.م</span>
+                    </div>
+
+                    {/* piece margin calculation */}
+                    {p.pricePieces > 0 && (
+                      <div className="flex justify-between items-center font-mono text-[10.5px]">
+                        <span className="text-emerald-700">{t.pieces}:</span>
+                        <div className="flex items-center gap-1 flex-row-reverse text-right">
+                          <span className="bg-emerald-100 text-emerald-800 text-[9.5px] px-1 py-0.25 rounded font-black">
+                            {Math.round(((p.pricePieces - p.costPrice) / p.pricePieces) * 100)}%
+                          </span>
+                          <span className="text-emerald-600 text-[10px]">
+                            +{(p.pricePieces - p.costPrice)} {lang === 'ar' ? 'ج.م' : 'DZD'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* pack margin calculation */}
+                    {p.pricePack > 0 && (
+                      <div className="flex justify-between items-center font-mono text-[10.5px]">
+                        <span className="text-emerald-700">{t.pack}:</span>
+                        <div className="flex items-center gap-1 flex-row-reverse text-right">
+                          <span className="bg-emerald-100 text-emerald-800 text-[9.5px] px-1 py-0.25 rounded font-black">
+                            {Math.round(((p.pricePack - (p.costPrice * p.packSize)) / p.pricePack) * 100)}%
+                          </span>
+                          <span className="text-emerald-600 text-[10px]">
+                            +{(p.pricePack - (p.costPrice * p.packSize))} {lang === 'ar' ? 'ج.م' : 'DZD'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* box margin calculation */}
+                    {p.priceBox > 0 && (
+                      <div className="flex justify-between items-center font-mono text-[10.5px]">
+                        <span className="text-emerald-700">{t.box}:</span>
+                        <div className="flex items-center gap-1 flex-row-reverse text-right">
+                          <span className="bg-emerald-100 text-emerald-800 text-[9.5px] px-1 py-0.25 rounded font-black">
+                            {Math.round(((p.priceBox - (p.costPrice * p.boxSize)) / p.priceBox) * 100)}%
+                          </span>
+                          <span className="text-emerald-600 text-[10px]">
+                            +{(p.priceBox - (p.costPrice * p.boxSize))} {lang === 'ar' ? 'ج.م' : 'DZD'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-3 p-2 text-center bg-slate-50 border border-slate-100 rounded-xl text-[10px] text-slate-400">
+                    {lang === 'ar' ? '⚠️ لا يتوفر سعر التكلفة لحساب هامش الربح' : '⚠️ Coût indisponible pour la marge'}
+                  </div>
+                )}
               </div>
 
               {/* Stock Status Indicator Alert bar */}
@@ -296,6 +390,16 @@ export default function ProductCatalog({
 
                 {role === 'director' ? (
                   <div className="flex gap-1" id={`admin_prod_actions_${p.id}`}>
+                    <button
+                      onClick={() => {
+                        setBarcodePresetProducts([p]);
+                        setShowBarcodeStudio(true);
+                      }}
+                      className="p-2 bg-purple-50 hover:bg-purple-100 rounded-lg text-purple-700 transition border border-purple-200/30 cursor-pointer active:scale-95 animate-in flex items-center justify-center"
+                      title={lang === 'ar' ? 'طباعة ملصق الباركود للمنتج' : 'Imprimer code-barres'}
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
                     <button
                       onClick={() => openEditForm(p)}
                       className="p-2 bg-slate-50 hover:bg-slate-150 rounded-lg text-slate-500 transition border border-slate-200/50 cursor-pointer active:scale-95 animate-in"
@@ -317,6 +421,16 @@ export default function ProductCatalog({
                   </div>
                 ) : (role === 'subordinate' && settings?.salespersonCanDeleteProducts === true) ? (
                   <div className="flex gap-1" id={`salesperson_delete_action_${p.id}`}>
+                    <button
+                      onClick={() => {
+                        setBarcodePresetProducts([p]);
+                        setShowBarcodeStudio(true);
+                      }}
+                      className="p-2 bg-purple-50 hover:bg-purple-100 rounded-lg text-purple-700 transition border border-purple-200/30 cursor-pointer active:scale-95 flex items-center justify-center"
+                      title={lang === 'ar' ? 'طباعة ملصق الباركود للمنتج' : 'Imprimer code-barres'}
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
                     <span className="p-2 bg-slate-50 rounded-lg text-slate-300 border border-slate-200 flex items-center justify-center" title="تعديل متاح للمدير فقط">
                       <Lock className="w-4 h-4" />
                     </span>
@@ -333,10 +447,22 @@ export default function ProductCatalog({
                     </button>
                   </div>
                 ) : (
-                  <span className="text-[10px] text-slate-400 font-bold flex items-center gap-1 bg-slate-50/80 px-2 py-1.5 rounded-lg border">
-                    <Lock className="w-3 h-3 text-slate-400 block" />
-                    {lang === 'ar' ? 'مغلق' : 'Bloqué'}
-                  </span>
+                  <div className="flex gap-1 items-center">
+                    <button
+                      onClick={() => {
+                        setBarcodePresetProducts([p]);
+                        setShowBarcodeStudio(true);
+                      }}
+                      className="p-2 bg-purple-50 hover:bg-purple-100 rounded-lg text-purple-700 transition border border-purple-200/30 cursor-pointer active:scale-95 flex items-center justify-center"
+                      title={lang === 'ar' ? 'طباعة ملصق الباركود للمنتج' : 'Imprimer code-barres'}
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
+                    <span className="text-[10px] text-slate-400 font-bold flex items-center gap-1 bg-slate-50/80 px-2 py-1.5 rounded-lg border">
+                      <Lock className="w-3 h-3 text-slate-400 block" />
+                      {lang === 'ar' ? 'مغلق' : 'Bloqué'}
+                    </span>
+                  </div>
                 )}
               </div>
 
@@ -426,19 +552,44 @@ export default function ProductCatalog({
               </div>
 
               <div className="p-3 bg-purple-50 rounded-xl space-y-2 col-span-2 border">
-                <h4 className="text-xs font-bold text-purple-950">أسعار البيع المتغيرة حسب مستوى التعبئة:</h4>
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="text-[9px] text-slate-500 block mb-0.5">{t.pricePieces} (ج.م)*</label>
+                <div className="flex justify-between items-center pb-1 border-b border-purple-100">
+                  <h4 className="text-xs font-bold text-purple-950">أسعار البيع والتكلفة المتغيرة:</h4>
+                  <span className="text-[10px] text-purple-600 bg-purple-100 px-2 py-0.5 rounded font-bold">
+                    {lang === 'ar' ? 'الربح وجرد التكلفة' : 'Coûts & Marges'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2">
+                  <div className="col-span-2">
+                    <label className="text-[9.5px] text-purple-900 font-bold block mb-0.5">
+                      {lang === 'ar' ? 'سعر التكلفة (للواحدة) *' : 'Coût de Revient (Unitaire) *'}
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      value={costPrice || ''}
+                      onChange={(e) => setCostPrice(parseFloat(e.target.value) || 0)}
+                      className="w-full border rounded px-2 py-1.5 text-xs text-purple-950 font-mono bg-emerald-50 border-emerald-200 focus:ring-1 focus:ring-emerald-500 outline-none"
+                      id="form_field_costPrice"
+                      placeholder="0"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="text-[9.5px] text-purple-900 font-bold block mb-0.5">
+                      {t.pricePieces} (ج.م)*
+                    </label>
                     <input
                       type="number"
                       required
                       value={pricePieces || ''}
                       onChange={(e) => setPricePieces(parseFloat(e.target.value) || 0)}
-                      className="w-full border rounded px-1.5 py-1 text-xs text-purple-950 font-mono"
+                      className="w-full border rounded px-2 py-1.5 text-xs text-purple-950 font-mono focus:ring-1 focus:ring-purple-500 outline-none"
                       id="form_field_pricePieces"
                     />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
                     <label className="text-[9px] text-slate-500 block mb-0.5">{t.pricePack} (ج.م)</label>
                     <input
@@ -446,7 +597,7 @@ export default function ProductCatalog({
                       required
                       value={pricePack || ''}
                       onChange={(e) => setPricePack(parseFloat(e.target.value) || 0)}
-                      className="w-full border rounded px-1.5 py-1 text-xs text-purple-950 font-mono"
+                      className="w-full border rounded px-1.5 py-1 text-xs text-purple-950 font-mono focus:ring-1 focus:ring-purple-500 outline-none"
                       id="form_field_pricePack"
                     />
                   </div>
@@ -457,13 +608,13 @@ export default function ProductCatalog({
                       required
                       value={priceBox || ''}
                       onChange={(e) => setPriceBox(parseFloat(e.target.value) || 0)}
-                      className="w-full border rounded px-1.5 py-1 text-xs text-purple-950 font-mono"
+                      className="w-full border rounded px-1.5 py-1 text-xs text-purple-950 font-mono focus:ring-1 focus:ring-purple-500 outline-none"
                       id="form_field_priceBox"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
+                <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
                   <div>
                     <label className="text-[9px] text-purple-900 block mb-0.5">عدد القطع داخل الحزمة (الحجم)</label>
                     <input
@@ -485,6 +636,50 @@ export default function ProductCatalog({
                     />
                   </div>
                 </div>
+
+                {/* Auto Calculated Margin Preview */}
+                {costPrice > 0 && (
+                  <div className="pt-2 mt-2 border-t border-purple-100/65 bg-white/80 p-2.5 rounded-lg space-y-1 text-[11px] animate-in fade-in duration-200">
+                    <span className="font-extrabold text-purple-950 text-[10px] block pb-0.5">
+                      {lang === 'ar' ? '📊 معاينة فورية للربح والنسبة التقديرية:' : '📊 Aperçu en direct des bénéfices estimatifs :'}
+                    </span>
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="bg-emerald-50 border border-emerald-100 p-1.5 rounded flex flex-col justify-between">
+                        <span className="text-[9px] text-slate-400 block">{t.pieces}</span>
+                        {pricePieces > 0 ? (
+                          <>
+                            <span className="font-bold text-emerald-800 block text-[10px] truncate">{pricePieces - costPrice} ج.م</span>
+                            <span className="text-[8.5px] bg-emerald-100 text-emerald-800 font-extrabold py-0.5 rounded-xs block mt-0.5">
+                              {Math.round(((pricePieces - costPrice) / pricePieces) * 100)}%
+                            </span>
+                          </>
+                        ) : <span className="text-slate-400 block">-</span>}
+                      </div>
+                      <div className="bg-emerald-50 border border-emerald-100 p-1.5 rounded flex flex-col justify-between">
+                        <span className="text-[9px] text-slate-400 block">{t.pack}</span>
+                        {pricePack > 0 ? (
+                          <>
+                            <span className="font-bold text-emerald-800 block text-[10px] truncate">{pricePack - (costPrice * packSize)} ج.م</span>
+                            <span className="text-[8.5px] bg-emerald-100 text-emerald-800 font-extrabold py-0.5 rounded-xs block mt-0.5">
+                              {Math.round(((pricePack - (costPrice * packSize)) / pricePack) * 100)}%
+                            </span>
+                          </>
+                        ) : <span className="text-slate-400 block">-</span>}
+                      </div>
+                      <div className="bg-emerald-50 border border-emerald-100 p-1.5 rounded flex flex-col justify-between">
+                        <span className="text-[9px] text-slate-400 block">{t.box}</span>
+                        {priceBox > 0 ? (
+                          <>
+                            <span className="font-bold text-emerald-800 block text-[10px] truncate">{priceBox - (costPrice * boxSize)} ج.م</span>
+                            <span className="text-[8.5px] bg-emerald-100 text-emerald-800 font-extrabold py-0.5 rounded-xs block mt-0.5">
+                              {Math.round(((priceBox - (costPrice * boxSize)) / priceBox) * 100)}%
+                            </span>
+                          </>
+                        ) : <span className="text-slate-400 block">-</span>}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -581,6 +776,18 @@ export default function ProductCatalog({
             </div>
           </form>
         </div>
+      )}
+
+      {showBarcodeStudio && (
+        <BarcodeLabelStudio
+          lang={lang}
+          products={barcodePresetProducts}
+          settings={settings}
+          onClose={() => {
+            setShowBarcodeStudio(false);
+            setBarcodePresetProducts([]);
+          }}
+        />
       )}
     </div>
   );
